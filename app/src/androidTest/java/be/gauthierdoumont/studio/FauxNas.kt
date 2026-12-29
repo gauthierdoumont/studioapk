@@ -1,7 +1,6 @@
 // Studio (Android) — faux NAS pour les essais automatiques. Créé par Gauthier Doumont
 package be.gauthierdoumont.studio
 
-import android.util.Base64
 import androidx.test.platform.app.InstrumentationRegistry
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -36,7 +35,10 @@ class FauxNas {
         for (i in 0 until c) b.putShort((sin(2 * PI * (300 + 60 * n) * i / hz) * 6000).toInt().toShort())
         return b.array()
     }
-    private val image = Base64.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8Dwn4EIAAAmGQIBqKqKqQAAAABJRU5ErkJggg==", Base64.DEFAULT)
+    private val image: ByteArray = java.io.ByteArrayOutputStream().also { o ->
+        android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF8A4B2A.toInt()) }
+            .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o)
+    }.toByteArray()
     private fun json(j: JSONObject) = MockResponse().setHeader("Content-Type", "application/json").setBody(j.toString())
     private fun octets(b: ByteArray, type: String) = MockResponse().setHeader("Content-Type", type).setBody(Buffer().write(b))
 
