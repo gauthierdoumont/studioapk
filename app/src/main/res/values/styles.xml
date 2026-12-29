@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Charte A · Taverne — Créé par Gauthier Doumont -->
+<resources>
+    <color name="fond">#1B1714</color>
+    <color name="surface">#2A231E</color>
+    <color name="texte">#F3E9DC</color>
+    <color name="texte_doux">#B8A994</color>
+    <color name="accent">#E8A33D</color>
+    <style name="Theme.Studio" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fond</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

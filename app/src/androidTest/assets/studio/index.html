@@ -1,0 +1,607 @@
+<!doctype html>
+<!-- Studio — interface web. Créé par Gauthier Doumont -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="Gauthier Doumont">
+  <meta name="theme-color" content="#15172B" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F3F2FA" media="(prefers-color-scheme: light)">
+  <title>Studio</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- police : chargée sans bloquer l'affichage (si internet est lent, l'appli s'ouvre quand même) -->
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/static/style.css?v=__V__">
+  <link rel="stylesheet" href="/static/player.css?v=__V__">
+  <script src="/static/native.js?v=__V__"></script><!-- appli Android ; ne fait rien dans un navigateur -->
+  <script>
+  /* Écran de secours : si l'appli ne démarre pas (NAS injoignable, mise à jour mal chargée…),
+     on ne reste jamais sur un écran vide. Créé par Gauthier Doumont */
+  (function () {
+    var shown = false;
+    function rescue(why) {
+      if (shown || window.__studioReady) return;
+      shown = true;
+      var d = document.createElement("div");
+      d.id = "rescue";
+      d.setAttribute("style", "position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:24px;background:#15172B;color:#EDEBFF;font:16px system-ui,sans-serif;text-align:center");
+      d.innerHTML = '<div style="max-width:420px;display:grid;gap:14px">' +
+        '<div style="font-size:40px">🎧</div><b style="font-size:20px">Studio n\'arrive pas à démarrer</b>' +
+        '<p style="margin:0;color:#A3A5CC" id="rescueWhy"></p>' +
+        '<button id="rescueRetry" style="font:inherit;font-weight:700;padding:12px;border:0;border-radius:12px;background:#FFB547;color:#2A1C00">Réessayer</button>' +
+        '<button id="rescueFix" style="font:inherit;padding:12px;border:1px solid #363B66;border-radius:12px;background:#1F2240;color:#EDEBFF">Réparer l\'appli (garde tes titres téléchargés)</button>' +
+        '<p style="margin:0;font-size:13px;color:#A3A5CC">Vérifie aussi que Tailscale est allumé et que le NAS fonctionne.</p></div>';
+      document.body.appendChild(d);
+      document.getElementById("rescueWhy").textContent = why;
+      document.getElementById("rescueRetry").onclick = function () { location.reload(); };
+      document.getElementById("rescueFix").onclick = function () {
+        var jobs = [];
+        if (window.caches) jobs.push(caches.keys().then(function (ks) {
+          return Promise.all(ks.filter(function (k) { return k.indexOf("studio-audio") !== 0 && k.indexOf("studio-covers") !== 0; })
+            .map(function (k) { return caches.delete(k); }));
+        }));
+        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+          return Promise.all(rs.map(function (r) { return r.unregister(); }));
+        }));
+        Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+      };
+    }
+    window.__studioRescue = rescue;
+    window.addEventListener("error", function (e) {
+      if (e.target && e.target !== window) return;            // image ou police manquante : sans gravité
+      rescue("Erreur dans l'appli : " + (e.message || "inconnue"));
+    });
+    setTimeout(function () { rescue("Le NAS ne répond pas (délai dépassé)."); }, 20000);
+  })();
+  </script>
+</head>
+<body>
+  <div class="shell">
+  <aside class="side">
+    <a class="brand" href="#accueil" aria-label="Studio, accueil">
+      <img src="/static/icon.svg" alt="" width="28" height="28"> Studio
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#accueil" data-tab="accueil">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></a>
+      <a href="#recherche" data-tab="recherche">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Rechercher</span></a>
+      <a href="#biblio" data-tab="biblio">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v18M9 3v18M14 4l5 16.5"/></svg><span>Bibliothèque</span></a>
+      <a href="#ajouter" data-tab="ajouter">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter</span><b class="badge" id="queueBadge" hidden></b></a>
+      <a href="#stats" data-tab="stats">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Stats</span></a>
+      <a href="#file" data-tab="file" class="desk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>File d'attente</span></a>
+      <a href="#spotify" data-tab="spotify" class="desk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg><span>Importer</span></a>
+      <a href="#titres" data-tab="titres" class="desk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg><span>Corriger mes titres</span></a>
+    </nav>
+    <div class="side-pls">
+      <div class="side-pls-head"><span>Tes playlists</span>
+        <button type="button" class="icon-btn" id="sideNewPl" aria-label="Créer une playlist">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <ul id="sidePlaylists"></ul>
+    </div>
+  </aside>
+
+  <div class="content">
+  <header class="top">
+    <a class="brand mob" href="#accueil" aria-label="Studio, accueil">
+      <img src="/static/icon.svg" alt="" width="26" height="26"> Studio
+    </a>
+    <span class="offline-pill" id="offlinePill" hidden>Hors connexion</span>
+    <a class="me" id="meBtn" href="#profil" aria-label="Mon profil">
+      <span class="avatar" id="meAvatar"></span><span class="me-name" id="meName"></span>
+      <i class="dot" id="ndDot"></i>
+    </a>
+  </header>
+
+  <main id="main">
+    <div class="bot-banner" id="botBanner" hidden role="status">
+      <span class="bb-ico" aria-hidden="true">⏸</span>
+      <div><b>YouTube demande une pause</b> (vérification anti-robot). Les téléchargements YouTube reprennent tout seuls vers <b id="botUntil"></b> ; tes fichiers et liens directs continuent.
+        <span class="admin-only">Pour l'éviter : ajoute un fichier <a href="#reglages">cookies.txt</a>.</span></div>
+      <button type="button" class="ghost" id="botRetry">Réessayer maintenant</button>
+    </div>
+    <nav class="subnav" id="subnav" aria-label="Outils Studio" hidden>
+      <a href="#ajouter" data-sub="ajouter">Ajouter</a>
+      <a href="#file" data-sub="file">File d'attente</a>
+      <a href="#spotify" data-sub="spotify">Importer</a>
+      <a href="#titres" data-sub="titres">Corriger</a>
+    </nav>
+
+    <!-- LECTEUR : ACCUEIL -->
+    <section id="view-accueil" class="view" hidden>
+      <h1 class="greet" id="greet">Bonjour</h1>
+      <div id="homeBody"></div>
+    </section>
+
+    <!-- LECTEUR : RECHERCHE -->
+    <section id="view-recherche" class="view" hidden>
+      <h1>Rechercher</h1>
+      <form class="searchbar" id="searchForm" role="search" autocomplete="off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <label for="searchInput" class="sr-only">Que veux-tu écouter ?</label>
+        <input id="searchInput" type="search" enterkeyhint="search" placeholder="Que veux-tu écouter ?">
+      </form>
+      <div id="searchBody"></div>
+    </section>
+
+    <!-- LECTEUR : BIBLIOTHÈQUE -->
+    <section id="view-biblio" class="view" hidden>
+      <div class="lib-head">
+        <h1>Bibliothèque</h1>
+        <button type="button" class="icon-btn big" id="libNewPl" aria-label="Créer une playlist">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+      <div class="chips lib-tabs" id="libTabs" role="tablist">
+        <button type="button" class="chip" role="tab" data-lt="playlists">Playlists</button>
+        <button type="button" class="chip" role="tab" data-lt="albums">Albums</button>
+        <button type="button" class="chip" role="tab" data-lt="artistes">Artistes</button>
+        <button type="button" class="chip" role="tab" data-lt="titres">Titres</button>
+        <button type="button" class="chip" role="tab" data-lt="telecharges">Téléchargés</button>
+      </div>
+      <div id="libBody"></div>
+    </section>
+
+    <!-- LECTEUR : PAGE (album, artiste, playlist, radio, titres likés) -->
+    <section id="view-page" class="view" hidden>
+      <div id="pageBody"></div>
+    </section>
+
+    <!-- AJOUTER -->
+    <section id="view-ajouter" class="view" hidden>
+      <h1>Ajoute un morceau</h1>
+      <p class="lede">Colle un lien (YouTube, SoundCloud, Bandcamp, Google Drive, Dropbox…), tape l'artiste et le titre, ou envoie tes propres fichiers. Le morceau arrive avec pochette, paroles et volume réglé, dans la playlist de ton choix.</p>
+
+      <form id="linkForm" class="slot" autocomplete="off">
+        <label for="linkInput" class="sr-only">Lien ou recherche</label>
+        <input id="linkInput" type="text" enterkeyhint="search" placeholder="Lien ou « stromae papaoutai »" required>
+        <button type="button" class="ghost" id="pasteBtn">Coller</button>
+        <button type="submit" class="primary" id="inspectBtn">Chercher</button>
+      </form>
+      <p class="hint" id="linkHint">Astuce Android : dans l'appli YouTube, touche <em>Partager</em> puis <em>Studio</em>.</p>
+
+      <ul class="results" id="results" hidden></ul>
+
+      <div id="preview" class="preview" hidden>
+        <div class="sleeve"><img id="pvCover" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'"></div>
+        <div class="pv-fields">
+          <label>Titre<input id="pvTitle" class="big"></label>
+          <label>Artiste<input id="pvArtist"></label>
+          <label>Album<input id="pvAlbum"></label>
+          <p class="pv-source" id="pvSource"></p>
+          <p class="pv-warn" id="pvAlready" hidden>Déjà dans ta bibliothèque : il sera simplement ajouté à la playlist.</p>
+        </div>
+        <div class="pv-playlist">
+          <span class="field-label">Playlist</span>
+          <div class="chips" id="plChips" role="radiogroup" aria-label="Playlist"></div>
+          <input id="newPlaylist" placeholder="Nom de la nouvelle playlist" hidden>
+        </div>
+        <div class="pv-actions">
+          <button class="primary wide" id="addBtn">Ajouter à ma musique</button>
+          <button class="ghost" id="addWholePl" hidden>Ajouter toute la playlist YouTube</button>
+        </div>
+      </div>
+
+      <div id="plPreview" class="preview" hidden>
+        <div class="pv-fields">
+          <p class="big-line" id="plTitle"></p>
+          <p class="muted" id="plCount"></p>
+        </div>
+        <div class="pv-playlist">
+          <span class="field-label">Dans la playlist</span>
+          <div class="chips" id="plChips2" role="radiogroup" aria-label="Playlist"></div>
+          <input id="newPlaylist2" placeholder="Nom de la nouvelle playlist" hidden>
+          <label class="check"><input type="checkbox" id="followPl">
+            <span><b>Suivre cette playlist</b> : chaque vidéo que tu y ajoutes plus tard sur YouTube arrivera toute seule (vérification toutes les heures).</span></label>
+        </div>
+        <div class="pv-actions"><button class="primary wide" id="addPlBtn">Tout ajouter</button></div>
+      </div>
+
+      <section class="upload" id="uploadBox" aria-labelledby="upTitle">
+        <h2 id="upTitle">Envoyer des fichiers</h2>
+        <p class="muted">MP3, M4A, FLAC, OGG, OPUS, WAV, AAC, WMA, AIFF… ou une vidéo (le son est extrait). Titre, artiste et pochette sont lus dans le fichier ; s'ils manquent, Studio les devine depuis le nom du fichier.</p>
+        <div class="drop" id="dropZone" tabindex="0" role="button" aria-label="Choisir des fichiers audio">
+          <span class="drop-ico" aria-hidden="true">♫</span>
+          <b>Choisir des fichiers</b>
+          <span class="muted small only-desktop">ou glisse-les ici (un dossier entier marche aussi)</span>
+        </div>
+        <div class="row up-btns only-desktop">
+          <button type="button" class="ghost only-desktop" id="pickFolder">Envoyer un dossier entier…</button>
+        </div>
+        <input type="file" id="fileInput" multiple hidden
+          accept="audio/*,video/*,.mp3,.m4a,.flac,.ogg,.opus,.wav,.aac,.wma,.aif,.aiff,.alac,.ape,.wv,.m4b,.mka,.webm,.mp4,.mov,.mkv">
+        <input type="file" id="folderInput" webkitdirectory multiple hidden>
+        <div class="pv-playlist">
+          <span class="field-label">Ranger dans la playlist</span>
+          <div class="chips" id="plChips3" role="radiogroup" aria-label="Playlist"></div>
+          <input id="newPlaylist3" placeholder="Nom de la nouvelle playlist" hidden>
+        </div>
+        <ul class="uploads" id="uploadList" hidden></ul>
+      </section>
+
+      <section class="upload" id="listBox" aria-labelledby="listTitle">
+        <h2 id="listTitle">Importer une liste (Excel)</h2>
+        <p class="muted">Un fichier Excel (.xlsx) ou CSV avec une colonne <b>Titre</b> (ou « Auteur »), une colonne <b>Chanteur</b> et une colonne <b>Lien YouTube</b> — dans cet ordre s'il n'y a pas de ligne de titres. Chaque lien est téléchargé tel quel ; une ligne sans lien est cherchée sur YouTube avec le titre et le chanteur.</p>
+        <div class="drop" id="listDrop" tabindex="0" role="button" aria-label="Choisir un fichier Excel">
+          <span class="drop-ico" aria-hidden="true">▦</span>
+          <b>Choisir le fichier Excel</b>
+          <span class="muted small only-desktop">ou glisse-le ici</span>
+        </div>
+        <input type="file" id="listInput" hidden accept=".xlsx,.xlsm,.csv,.txt,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+        <div id="listPreview" class="list-preview" hidden>
+          <p class="big-line" id="listSummary"></p>
+          <ul class="list-sample" id="listSample"></ul>
+          <p class="muted small" id="listNotes"></p>
+          <label class="check"><input type="checkbox" id="listInPl">
+            <span>Ranger aussi dans une playlist (facultatif)</span></label>
+          <input id="listPlName" placeholder="Nom de la playlist" hidden>
+          <div class="row"><button type="button" class="primary wide" id="listStart">Tout télécharger</button>
+            <button type="button" class="ghost" id="listCancel">Annuler</button></div>
+        </div>
+      </section>
+
+      <h2 class="recent-title">Derniers ajouts</h2>
+      <ul class="jobs compact" id="recentJobs"></ul>
+      <p class="hint">Astuce : pour aller plus vite, tape simplement le titre dans <a href="#recherche">Rechercher</a> et touche ＋.</p>
+    </section>
+
+    <!-- BIBLIOTHÈQUE -->
+    <section id="view-titres" class="view" hidden>
+      <h1>Tes titres</h1>
+      <p class="lede">Tout ce que Studio a ajouté dans ta bibliothèque. Touche un titre pour corriger son nom, le remplacer par une meilleure version ou le supprimer.</p>
+      <div class="chips lib-profiles admin-only" id="libProfiles" role="radiogroup" aria-label="Bibliothèque de"></div>
+      <label for="libSearch" class="sr-only">Filtrer</label>
+      <input id="libSearch" type="search" placeholder="Filtrer par titre, artiste ou album">
+      <ul class="jobs" id="libList"></ul>
+    </section>
+
+    <!-- FILE D'ATTENTE -->
+    <section id="view-file" class="view" hidden>
+      <h1>File d'attente</h1>
+      <p class="lede" id="queueSummary"></p>
+      <div class="toolbar">
+        <button class="ghost" data-act="retry-errors">Relancer les erreurs</button>
+        <button class="ghost" data-act="cancel-queued">Vider l'attente</button>
+        <button class="ghost" data-act="clear">Effacer les terminés</button>
+      </div>
+      <ul class="jobs" id="allJobs"></ul>
+    </section>
+
+    <!-- IMPORT SPOTIFY -->
+    <section id="view-spotify" class="view" hidden>
+      <h1>Importer des playlists</h1>
+
+      <section class="yt-import" aria-labelledby="ytpTitle">
+        <h2 id="ytpTitle">Playlist YouTube ou YouTube Music</h2>
+        <p class="muted">Colle le lien d'une playlist : tous ses titres sont téléchargés sur le NAS et rangés, dans l'ordre, dans une playlist à son nom.</p>
+        <form id="ytpForm" class="slot" autocomplete="off">
+          <label for="ytpInput" class="sr-only">Lien de la playlist YouTube</label>
+          <input id="ytpInput" type="text" inputmode="url" placeholder="https://www.youtube.com/playlist?list=…" required>
+          <button type="button" class="ghost" id="ytpPaste">Coller</button>
+          <button type="submit" class="primary" id="ytpGo">Analyser</button>
+        </form>
+        <div id="ytpPreview" class="list-preview" hidden>
+          <div class="ytp-head"><img id="ytpCover" alt="" onerror="this.style.visibility='hidden'"><div>
+            <p class="big-line" id="ytpName"></p><p class="muted small" id="ytpCount"></p></div></div>
+          <ul class="list-sample" id="ytpSample"></ul>
+          <label class="field">Nom de la playlist sur le NAS
+            <input id="ytpPlName" maxlength="100" list="ytpExisting"></label>
+          <datalist id="ytpExisting"></datalist>
+          <p class="muted small" id="ytpExistsNote" hidden>Cette playlist existe déjà : les titres y seront ajoutés (sans doublon).</p>
+          <label class="check"><input type="checkbox" id="ytpFollow">
+            <span><b>Suivre cette playlist</b> : les titres ajoutés plus tard sur YouTube arriveront tout seuls (vérification toutes les heures).</span></label>
+          <div class="row"><button type="button" class="primary wide" id="ytpStart">Importer</button>
+            <button type="button" class="ghost" id="ytpCancel">Annuler</button></div>
+        </div>
+      </section>
+
+      <h2 class="recent-title">Playlists Spotify</h2>
+      <p class="lede">Studio retrouve chaque titre sur YouTube Music, le télécharge et recrée la playlist. À faire avant de résilier ton abonnement.</p>
+      <ol class="steps">
+        <li>
+          <h3>Exporte depuis Spotify</h3>
+          <p>Ouvre <a href="https://exportify.net" target="_blank" rel="noopener">exportify.net</a>, connecte-toi, puis <em>Export All</em> (un ZIP) ou <em>Export</em> sur une playlist (un CSV). Les titres likés sont inclus.</p>
+          <p class="muted">Autre option : l'export officiel Spotify (Compte → Confidentialité), fichiers <code>Playlist1.json</code> et <code>YourLibrary.json</code>.</p>
+        </li>
+        <li>
+          <h3>Envoie le fichier</h3>
+          <label class="drop" id="drop">
+            <input type="file" id="importFile" accept=".csv,.zip,.json">
+            <span id="dropText">Choisis un fichier .zip, .csv ou .json</span>
+          </label>
+        </li>
+        <li>
+          <h3>Choisis les playlists</h3>
+          <div id="importList" class="import-list"><p class="muted">Elles apparaîtront ici.</p></div>
+          <button class="primary wide" id="importStart" disabled>Lancer l'import</button>
+          <p class="muted small">Compte environ 20 à 40 secondes par titre. Tu peux fermer la page : ça continue sur le NAS.</p>
+        </li>
+      </ol>
+
+      <h2>Playlists YouTube suivies</h2>
+      <p class="muted">Importe une playlist YouTube ci-dessus en cochant « Suivre ». Idéal avec une playlist « non répertoriée » que tu remplis depuis l'appli YouTube.</p>
+      <ul class="jobs" id="followList"></ul>
+    </section>
+
+    <!-- STATS -->
+    <section id="view-stats" class="view" hidden>
+      <h1>Ton écoute</h1>
+      <div class="figures" id="figures"></div>
+      <div class="links-row" id="statLinks"></div>
+      <div class="two-col">
+        <div><h2>Tes titres préférés</h2><ol class="rank" id="topSongs"></ol></div>
+        <div><h2>Tes artistes</h2><ol class="rank" id="topArtists"></ol></div>
+      </div>
+      <h2>Les plus écoutés</h2>
+      <div class="shelf" id="shelfFrequent"></div>
+      <h2>Écoutés récemment</h2>
+      <div class="shelf" id="shelfRecent"></div>
+      <h2>Derniers arrivés</h2>
+      <div class="shelf" id="shelfNewest"></div>
+    </section>
+
+    <!-- RÉGLAGES -->
+    <section id="view-reglages" class="view" hidden>
+      <h1>Réglages</h1>
+      <dl class="kv" id="kv"></dl>
+      <h2>Bouton « Envoyer à Studio » pour l'ordinateur</h2>
+      <p>Fais glisser ce bouton dans ta barre de favoris (Ctrl+Maj+B pour l'afficher). Sur une vidéo YouTube, clique dessus : Studio s'ouvre avec la vidéo prête à ajouter.</p>
+      <p><a class="bookmarklet" id="bookmarklet" href="#">＋ Studio</a></p>
+      <div class="admin-only">
+      <h2>Rangement de la musique</h2>
+      <p>Chaque nuit, Studio corrige les nouveaux titres : artiste principal seul (l'invité passe dans le titre), vrai album, sinon « Singles ». Il cherche aussi le genre et crée les playlists par genre. En cas de doute sur un artiste, rien ne change.</p>
+      <p id="tidyState" role="status"></p>
+      <button class="ghost" id="tidyRun">Ranger maintenant</button>
+      <button class="ghost danger" id="tidyUndo" hidden>Annuler le dernier rangement</button>
+      <details id="tidyBox" hidden><summary>Voir les changements</summary><ul class="jobs" id="tidyList"></ul></details>
+      <h2>Moteur YouTube</h2>
+      <p>YouTube change souvent ses règles ; Studio met yt-dlp à jour chaque jour. Si les ajouts échouent, force la mise à jour.</p>
+      <button class="ghost" id="updateBtn">Mettre à jour maintenant</button>
+      <h2>Cookies YouTube</h2>
+      <p>Utile si YouTube affiche « confirme que tu n'es pas un robot ». Utilise de préférence un <b>2e compte Google</b> créé pour le NAS.</p>
+      <ol class="small-steps">
+        <li>Sur le PC, installe l'extension Chrome <b>« Get cookies.txt LOCALLY »</b>.</li>
+        <li>Ouvre une <b>fenêtre de navigation privée</b> (Ctrl+Maj+N), autorise l'extension en navigation privée (Extensions → Détails → « Autoriser en mode navigation privée »).</li>
+        <li>Dans cette fenêtre, va sur youtube.com et connecte-toi avec le 2e compte.</li>
+        <li>Dans le <b>même onglet</b>, va sur <code>youtube.com/robots.txt</code>, clique sur l'extension → <b>Export</b> (format Netscape) : tu obtiens <code>cookies.txt</code>.</li>
+        <li><b>Ferme la fenêtre privée</b> sans te déconnecter (sinon les cookies ne marchent plus), puis envoie le fichier ci-dessous.</li>
+      </ol>
+      <label class="drop small-drop"><input type="file" id="cookiesFile" accept=".txt"><span>Envoyer cookies.txt</span></label>
+      <button class="ghost danger" id="cookiesDel" hidden>Supprimer les cookies</button>
+      </div>
+      <p class="credit">Studio, créé par Gauthier Doumont</p>
+    </section>
+
+    <!-- MON PROFIL -->
+    <section id="view-profil" class="view" hidden>
+      <div class="me-head">
+        <span class="avatar xl" id="pfAvatar"></span>
+        <div><h1 id="pfName"></h1><p class="muted" id="pfRole"></p></div>
+      </div>
+      <button class="ghost" id="switchBtn">Changer de profil</button>
+      <h2>Affichage des albums</h2>
+      <label>Masquer les petits albums
+        <select id="minAlbum">
+          <option value="0">Désactivé (tout afficher)</option>
+          <option value="2">Moins de 2 titres</option>
+          <option value="3">Moins de 3 titres</option>
+          <option value="4">Moins de 4 titres</option>
+          <option value="5">Moins de 5 titres</option>
+        </select></label>
+      <p class="muted">Les titres restent dans la liste des titres, la page de l'artiste et les playlists.</p>
+
+      <h2>Tes identifiants pour les applis</h2>
+      <p class="muted">À taper une seule fois dans Symfonium (téléphone, tablette) ou sur la page de Navidrome.</p>
+      <dl class="kv creds">
+        <dt>Serveur</dt><dd><code id="crServer"></code></dd>
+        <dt>Utilisateur</dt><dd><code id="crUser"></code></dd>
+        <dt>Mot de passe</dt><dd><code id="crPass">••••••••••</code>
+          <button type="button" class="mini" id="crShow">Afficher</button>
+          <button type="button" class="mini" id="crCopy">Copier</button></dd>
+      </dl>
+      <button class="ghost" id="crReset">Nouveau mot de passe des applis</button>
+
+      <h2>Ton profil</h2>
+      <form id="pfForm" class="stack">
+        <label>Prénom<input id="pfNameInput" maxlength="24" required></label>
+        <span class="field-label">Couleur</span>
+        <div class="swatches" id="pfColors" role="radiogroup" aria-label="Couleur"></div>
+        <button class="primary" type="submit">Enregistrer</button>
+      </form>
+
+      <h2>Code PIN</h2>
+      <form id="pinForm" class="stack">
+        <label>Code actuel<input id="pinOld" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
+        <label>Nouveau code (4 chiffres)<input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
+        <button class="primary" type="submit">Changer le code</button>
+        <p class="muted small">Tes autres appareils devront retaper le nouveau code.</p>
+      </form>
+
+      <div id="familyBox" class="admin-only">
+        <h2>Profils de la famille <span class="muted" id="famCount"></span></h2>
+        <p class="muted">Chaque personne a sa propre musique, ses playlists et ses statistiques. Personne ne voit la musique des autres.</p>
+        <ul class="fam" id="famList"></ul>
+        <form id="famAdd" class="stack fam-add">
+          <h3>Ajouter quelqu'un</h3>
+          <label>Prénom<input id="faName" maxlength="24" required></label>
+          <label>Son code PIN (4 chiffres)<input id="faPin" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
+          <button class="primary" type="submit">Créer le profil</button>
+        </form>
+      </div>
+      <p class="settings-link"><a href="#reglages">Réglages et état du système</a></p>
+    </section>
+  </main>
+  </div>
+  </div>
+
+  <!-- MINI-LECTEUR (bas de l'écran) -->
+  <div class="pbar" id="pbar" hidden>
+    <div class="pbar-progress" aria-hidden="true"><i id="pbarFill"></i></div>
+    <button type="button" class="pbar-song" id="pbarOpen" aria-label="Ouvrir le lecteur">
+      <img id="pbarCover" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'">
+      <span class="meta"><b id="pbarTitle"></b><span id="pbarArtist"></span></span>
+    </button>
+    <button type="button" class="icon-btn heart" id="pbarLike" aria-label="J'aime"></button>
+    <div class="pbar-center">
+      <div class="ctrls">
+        <button type="button" class="icon-btn desk-only" data-pa="shuffle" aria-label="Lecture aléatoire"></button>
+        <button type="button" class="icon-btn desk-only" data-pa="prev" aria-label="Précédent"></button>
+        <button type="button" class="play-btn" data-pa="toggle" aria-label="Lecture"></button>
+        <button type="button" class="icon-btn" data-pa="next" aria-label="Suivant"></button>
+        <button type="button" class="icon-btn desk-only" data-pa="repeat" aria-label="Répéter"></button>
+      </div>
+      <div class="seek desk-only">
+        <span class="time" id="pbarCur">0:00</span>
+        <input type="range" id="pbarSeek" min="0" max="1000" value="0" step="1" aria-label="Position dans le titre">
+        <span class="time" id="pbarDur">0:00</span>
+      </div>
+    </div>
+    <div class="pbar-right desk-only">
+      <button type="button" class="icon-btn" data-pa="lyrics" aria-label="Paroles"></button>
+      <button type="button" class="icon-btn" data-pa="queue" aria-label="File de lecture"></button>
+      <span class="vol"><button type="button" class="icon-btn" id="volBtn" aria-label="Couper le son"></button>
+        <input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume"></span>
+    </div>
+  </div>
+
+  <!-- LECTEUR PLEIN ÉCRAN -->
+  <div class="np" id="np" hidden role="dialog" aria-modal="true" aria-label="Lecture en cours">
+    <div class="np-top">
+      <button type="button" class="icon-btn" data-np="close" aria-label="Fermer le lecteur"></button>
+      <div class="np-ctx"><small id="npCtxLabel">En lecture</small><b id="npCtx"></b></div>
+      <button type="button" class="icon-btn" data-np="menu" aria-label="Plus d'options"></button>
+    </div>
+    <div class="np-body">
+      <div class="np-art" id="npArt"><img id="npCover" alt=""></div>
+      <div class="np-lyrics" id="npLyrics" hidden></div>
+      <div class="np-queue" id="npQueue" hidden></div>
+    </div>
+    <div class="np-foot">
+      <div class="np-meta">
+        <div class="meta"><b id="npTitle"></b><a id="npArtist" href="#"></a></div>
+        <button type="button" class="icon-btn heart big" id="npLike" aria-label="J'aime"></button>
+      </div>
+      <div class="np-seek">
+        <input type="range" id="npSeek" min="0" max="1000" value="0" step="1" aria-label="Position dans le titre">
+        <div class="times"><span id="npCur">0:00</span><span id="npSrc" class="np-src" hidden></span><span id="npDur">0:00</span></div>
+      </div>
+      <div class="np-ctrl">
+        <button type="button" class="icon-btn" data-pa="shuffle" aria-label="Lecture aléatoire"></button>
+        <button type="button" class="icon-btn big" data-pa="prev" aria-label="Précédent"></button>
+        <button type="button" class="play-btn xl" data-pa="toggle" aria-label="Lecture"></button>
+        <button type="button" class="icon-btn big" data-pa="next" aria-label="Suivant"></button>
+        <button type="button" class="icon-btn" data-pa="repeat" aria-label="Répéter"></button>
+      </div>
+      <div class="np-extra">
+        <button type="button" class="pill-btn" data-pa="lyrics"><span>Paroles</span></button>
+        <button type="button" class="pill-btn" data-pa="queue"><span>File</span></button>
+        <button type="button" class="pill-btn" data-pa="addpl"><span>Playlist</span></button>
+        <button type="button" class="pill-btn" data-pa="radio"><span>Radio</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU D'UN TITRE / D'UNE PLAYLIST -->
+  <dialog id="menuDlg" class="sheet menu">
+    <div class="menu-head" id="menuHead"></div>
+    <div class="menu-list" id="menuList"></div>
+    <button type="button" class="ghost wide" id="menuClose">Fermer</button>
+  </dialog>
+
+  <!-- CHOIX D'UNE PLAYLIST -->
+  <dialog id="plDlg" class="sheet menu">
+    <h2 class="dlg-title" id="plDlgTitle">Ajouter à une playlist</h2>
+    <form class="row" id="plDlgNew">
+      <input id="plDlgName" maxlength="100" placeholder="Nouvelle playlist" aria-label="Nom de la nouvelle playlist">
+      <button class="primary" type="submit">Créer</button>
+    </form>
+    <div class="menu-list" id="plDlgList"></div>
+    <button type="button" class="ghost wide" id="plDlgClose">Annuler</button>
+  </dialog>
+
+  <audio id="audio" preload="none"></audio>
+
+  <dialog id="editDlg" class="sheet">
+    <form method="dialog" id="editForm">
+      <div class="sheet-head"><img id="edCover" alt=""><div><b id="edHead"></b><p class="muted small" id="edPath"></p></div></div>
+      <label>Titre<input id="edTitle" required></label>
+      <label>Artiste<input id="edArtist" required></label>
+      <label>Album<input id="edAlbum"></label>
+      <label>Genre<select id="edGenre"><option value="">Ne pas changer</option><option value="Pop">Pop</option><option value="Rap">Rap</option><option value="Rock">Rock</option><option value="Électro">Électro</option><option value="R&amp;B et Soul">R&amp;B et Soul</option><option value="Chanson française">Chanson française</option><option value="Musique classique">Musique classique</option><option value="Autre">Autre</option></select></label>
+      <div class="row"><button type="button" class="primary" id="edSave">Enregistrer</button><button type="button" class="ghost" id="edClose">Fermer</button></div>
+      <h3>Mauvaise version ?</h3>
+      <p class="muted small">Colle le lien de la bonne vidéo : le fichier est remplacé et reste dans toutes ses playlists.</p>
+      <div class="row"><input id="edUrl" placeholder="https://youtu.be/…"><button type="button" class="ghost" id="edReplace">Remplacer</button></div>
+      <button type="button" class="ghost danger" id="edDelete">Supprimer de la bibliothèque</button>
+    </form>
+  </dialog>
+
+  <!-- ÉCRAN « QUI ÉCOUTE ? » + CODE PIN + PREMIÈRE INSTALLATION -->
+  <div class="gate" id="gate" hidden>
+    <section class="gate-panel" id="whoScreen" hidden>
+      <img src="/static/icon.svg" alt="" width="44" height="44">
+      <h1>Qui écoute ?</h1>
+      <div class="who" id="whoList"></div>
+    </section>
+
+    <section class="gate-panel" id="pinScreen" hidden>
+      <button type="button" class="back" id="pinBack">Changer de profil</button>
+      <span class="avatar xl" id="pinAvatar"></span>
+      <h1 id="pinName"></h1>
+      <p class="muted">Ton code à 4 chiffres</p>
+      <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+      <p class="pin-err" id="pinErr" role="alert"></p>
+      <div class="keypad" id="keypad">
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+        <span></span><button type="button" data-k="0">0</button><button type="button" data-k="del" aria-label="Effacer">⌫</button>
+      </div>
+    </section>
+
+    <section class="gate-panel" id="setupScreen" hidden>
+      <img src="/static/icon.svg" alt="" width="44" height="44">
+      <h1>Bienvenue dans Studio</h1>
+      <p class="lede">Crée ton profil. Tu en seras l'administrateur : c'est toi qui ajouteras les autres personnes de la famille.</p>
+      <form id="setupForm" class="stack">
+        <label>Ton prénom<input id="suName" maxlength="24" required autocomplete="given-name"></label>
+        <label>Ton code PIN (4 chiffres)<input id="suPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
+        <label>Confirme le code<input id="suPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
+        <label>Mot de passe administrateur Navidrome<input id="suNd" type="password" required autocomplete="off"></label>
+        <p class="muted small">C'est la valeur de NAVIDROME_PASSWORD dans ton fichier .env : elle prouve que c'est bien toi qui installes.</p>
+        <button class="primary wide" type="submit">Créer mon profil</button>
+      </form>
+      <p class="credit">Studio, créé par Gauthier Doumont</p>
+    </section>
+  </div>
+
+  <!-- SÉLECTION MULTIPLE (appui long sur un titre) -->
+  <div class="selbar" id="selBar" hidden role="toolbar" aria-label="Titres sélectionnés">
+    <div class="sel-top">
+      <button type="button" class="icon-btn" data-sa="close" aria-label="Quitter la sélection"></button>
+      <b id="selCount">1 titre</b>
+      <button type="button" class="pill-btn" data-sa="all">Tout</button>
+    </div>
+    <div class="sel-actions">
+      <button type="button" data-sa="like"><span class="sa-ico"></span><small>J'aime</small></button>
+      <button type="button" data-sa="addpl"><span class="sa-ico"></span><small>Playlist</small></button>
+      <button type="button" data-sa="queue"><span class="sa-ico"></span><small>File</small></button>
+      <button type="button" data-sa="dl"><span class="sa-ico"></span><small>Télécharger</small></button>
+      <button type="button" data-sa="more"><span class="sa-ico"></span><small>Plus</small></button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/static/app.js?v=__V__"></script>
+  <script src="/static/player.js?v=__V__"></script>
+</body>
+</html>

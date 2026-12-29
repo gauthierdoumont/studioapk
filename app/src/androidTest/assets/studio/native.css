@@ -1,0 +1,79 @@
+/* Studio — styles de l'appli Android (jamais chargés dans un navigateur). Créé par Gauthier Doumont */
+@font-face { font-family: "Cinzel"; font-weight: 700; font-display: swap; src: url("polices/cinzel-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fredoka"; font-weight: 600; font-display: swap; src: url("polices/fredoka-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Baloo 2"; font-weight: 800; font-display: swap; src: url("polices/baloo-2-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("polices/inter-latin-700-normal.woff2") format("woff2"); }
+
+/* --- Les 4 chartes --- */
+html.natif { color-scheme: dark; --ok: #7FE0B4; --err: #FF9A92; --font: system-ui, sans-serif; }
+html.natif, .p-theme[data-theme="taverne"] { --ink: #1B1714; --panel: #2A231E; --raised: #362D26; --line: #54473B; --text: #F3E9DC; --muted: #B8A994; --titre: "Cinzel", Georgia, serif; --gras: 700; --coin: 10px; }
+html.natif { --amber: #E8A33D; --amber-ink: #1B1714; }
+html.natif[data-theme="clairiere"], .p-theme[data-theme="clairiere"] { --ink: #121A16; --panel: #1C2621; --raised: #27332D; --line: #3D4F46; --text: #E6F0EA; --muted: #9DB3A7; --titre: "Fredoka", system-ui, sans-serif; --gras: 600; --coin: 999px; }
+html.natif[data-theme="clairiere"] { --amber: #7BD389; --amber-ink: #121A16; }
+html.natif[data-theme="arcade"], .p-theme[data-theme="arcade"] { --ink: #141428; --panel: #22223D; --raised: #2C2C4D; --line: #45456F; --text: #F2F2FF; --muted: #A9A9CC; --titre: "Baloo 2", system-ui, sans-serif; --gras: 800; --coin: 14px; }
+html.natif[data-theme="arcade"] { --amber: #FFC233; --amber-ink: #141428; }
+html.natif[data-theme="minimal"], .p-theme[data-theme="minimal"] { --ink: #0F1115; --panel: #181B22; --raised: #232731; --line: #363C49; --text: #E8EAF0; --muted: #9AA1B2; --titre: "Inter", system-ui, sans-serif; --gras: 700; --coin: 8px; }
+html.natif[data-theme="minimal"] { --amber: #8B9CFF; --amber-ink: #0F1115; }
+
+.natif :is(h1, h2, .brand, .np-meta b, .greet) { font-family: var(--titre); font-weight: var(--gras); letter-spacing: 0; }
+.natif :is(.primary, .primary-link, .ghost, .ghost-link) { border-radius: var(--coin); }
+.natif[data-theme="taverne"] :is(.primary, .primary-link) { box-shadow: inset 0 0 0 1px rgba(255, 236, 200, .45); }
+.natif[data-theme="taverne"] :is(.qt, .pbar) { box-shadow: inset 0 0 0 1px var(--line); }
+.natif[data-theme="arcade"] :is(.primary, .primary-link) { box-shadow: 0 4px 0 color-mix(in srgb, var(--amber) 55%, #000); }
+.natif[data-theme="arcade"] :is(.primary, .primary-link):active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--amber) 55%, #000); }
+
+/* --- Accueil personnalisable --- */
+.natif #homeBody { display: flex; flex-direction: column; }
+.natif #homeBody > * { min-width: 0; }
+.perso-cache { display: none !important; }
+.perso-btn { margin-left: auto; min-width: 48px; min-height: 48px; }
+.perso-btn + .me { margin-left: 0; }
+
+/* --- Lecteur --- */
+.natif[data-pochette="carree"] .np-art img { border-radius: 0; }
+.natif[data-pochette="arrondie"] .np-art img { border-radius: 18px; }
+.natif[data-pochette="vinyle"] .np-art { position: relative; }
+.natif[data-pochette="vinyle"] .np-art img { border-radius: 50%; border: 14px solid #0d0d12; animation: vinyle 14s linear infinite;
+  mask: radial-gradient(circle, transparent 0 5%, #000 5.5%); }
+.natif[data-pochette="vinyle"] body:not(.joue) .np-art img { animation-play-state: paused; }
+@keyframes vinyle { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .natif[data-pochette="vinyle"] .np-art img { animation: none; } }
+.natif[data-fondlecteur="uni"] .np { background: var(--ink); color: var(--text); }
+.natif[data-fondlecteur="uni"] .np-ctrl .play-btn { background: var(--amber); color: var(--amber-ink); }
+.natif.sans-lyrics .np-extra [data-pa="lyrics"], .natif.sans-queue .np-extra [data-pa="queue"],
+.natif.sans-addpl .np-extra [data-pa="addpl"], .natif.sans-radio .np-extra [data-pa="radio"] { display: none; }
+.natif .vol { display: none; }                         /* le volume se règle avec les touches du téléphone */
+
+/* --- Page « Personnaliser » --- */
+#perso { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--ink); color: var(--text); }
+body.perso-ouvert { overflow: hidden; }
+.p-tete { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--ink); border-bottom: 1px solid var(--line); }
+.p-tete h1 { margin: 0; font-size: 22px; }
+.p-corps { max-width: 620px; margin: 0 auto; padding: 4px 16px 40px; }
+.p-corps h2 { margin: 28px 0 8px; font-size: 20px; }
+.p-corps h3 { margin: 18px 0 8px; font-size: 15px; color: var(--muted); font-weight: 600; }
+.p-corps .wide { width: 100%; margin-top: 12px; min-height: 48px; }
+.p-themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 10px; }
+.p-theme { display: grid; gap: 10px; padding: 14px; min-height: 84px; text-align: left; background: var(--ink); color: var(--text); border: 2px solid var(--line); border-radius: 14px; }
+.p-theme b { font-family: var(--titre); font-weight: var(--gras); font-size: 17px; }
+.p-theme i { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--a) 40%, var(--panel) 0); }
+.p-theme[data-theme="taverne"] { --a: #E8A33D; } .p-theme[data-theme="clairiere"] { --a: #7BD389; }
+.p-theme[data-theme="arcade"] { --a: #FFC233; } .p-theme[data-theme="minimal"] { --a: #8B9CFF; }
+.p-theme[aria-checked="true"] { border-color: var(--a); }
+.p-theme[aria-checked="true"] b::after { content: " ✓"; font-family: system-ui; }
+.p-couleurs { display: flex; flex-wrap: wrap; gap: 10px; }
+.p-couleurs button { width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 0; background: var(--raised); color: var(--text); font-size: 13px; }
+.p-couleurs button[aria-checked="true"] { outline: 3px solid var(--text); outline-offset: 3px; }
+.p-choix { display: flex; flex-wrap: wrap; gap: 8px; }
+.p-choix button { min-height: 48px; padding: 0 16px; border-radius: var(--coin); border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 600; }
+.p-choix button[aria-checked="true"] { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
+.p-liste { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); }
+.p-liste li { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; align-items: center; }
+.p-liste li + li { border-top: 1px solid var(--line); }
+.p-liste button { height: 52px; padding: 0; background: none; color: var(--text); font-size: 20px; }
+.p-liste button:disabled { opacity: .25; }
+#perso label { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0 14px; min-height: 52px; font-weight: 500; font-size: 16px; color: var(--text); }
+#perso input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--amber); }
+.p-cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.p-bascule { margin-top: 12px !important; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+#perso :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
