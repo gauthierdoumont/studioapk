@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -295,6 +296,8 @@ class LectureService : MediaLibraryService() {
             else { compter(); main.removeCallbacks(tic); memoriser() }
         }
         override fun onPlayWhenReadyChanged(oui: Boolean, raison: Int) {
+            // 1 demandé · 2 une autre appli a pris le son · 3 casque débranché · 5 fin du titre (minuterie)
+            Log.i("Studio", "lecture=$oui raison=$raison")
             if (raison == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) finMinuterie()
         }
         override fun onRepeatModeChanged(mode: Int) { majBoutons(); enregistrerFile(); if (!lecteur.hasNextMediaItem()) prolonger() }

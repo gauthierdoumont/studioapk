@@ -166,7 +166,7 @@ class LecteurTest {
             js("document.querySelector('#pbar [data-pa=toggle]').click()")
             attendre("pause depuis la page") { !LectureService.actuel!!.lecteur.playWhenReady }
             js("Natif.ouvrirPerso()"); Thread.sleep(800); photo("personnaliser")
-            js("history.back()"); js("document.querySelector('#pbarOpen').click()"); Thread.sleep(1200); photo("lecteur")
+            js("history.back()"); page("retour ferme Personnaliser", "document.querySelector('#perso').hidden", 6); js("document.querySelector('#pbarOpen').click()"); Thread.sleep(1200); photo("lecteur")
         }
     }
 
