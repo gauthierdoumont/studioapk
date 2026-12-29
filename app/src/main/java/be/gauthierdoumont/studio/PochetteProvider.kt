@@ -39,7 +39,7 @@ class PochetteProvider : ContentProvider() {
         val f = File(rep, Reseau.sha(id))
         if (f.length() == 0L) {
             val src = source(id) ?: throw FileNotFoundException()
-            val part = File.createTempFile("p", ".part", rep)
+            val part = File.createTempFile("pochette", ".part", rep)
             try {
                 Reseau.client.newCall(Request.Builder().url(src).build()).execute().use { r ->
                     if (!r.isSuccessful || r.body?.contentType()?.type != "image") throw FileNotFoundException()
